@@ -1,0 +1,11 @@
+{
+  "name": "iOS Look",
+  "description": "Makes Discord look like the iOS app: iOS colours and surfaces, iOS separators, the iOS type scale and the Inter text font, installed by the plugin itself.",
+  "authors": [
+    {
+      "name": "anas"
+    }
+  ],
+  "main": "index.js",
+  "hash": "07f2141063d0203b7b5298fed0a41fbad8551bd6503da8b97c6cc640b32b51ed"
+}

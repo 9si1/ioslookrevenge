@@ -1,0 +1,368 @@
+(function () {
+    /*
+     * iOS Look for Revenge
+     *
+     * Makes the Discord app on the phone read as the iOS Discord app: the iOS
+     * colour system (black background, grouped surfaces, system blue instead of
+     * blurple, iOS label greys, hairline separators), an SF-like typeface
+     * (Inter, the free font closest to SF Pro) and the iOS type scale.
+     *
+     * Everything is installed through the app's own add-on code: the colours go
+     * into Discord's theme store and are selected, the font is saved by
+     * Revenge's font add-on and selected, the type scale is applied to the
+     * stylesheet Discord itself uses for every piece of text, and the separator
+     * colours are set on the module Discord reads them from. Turning a switch
+     * off puts back what you had.
+     *
+     * What this cannot do: Discord on Android is React Native, not a web page.
+     * There is no CSS to rewrite, so spacing, corner radii and the order of
+     * things inside a screen live in Discord's own compiled components and can
+     * only be changed by patching that code, which has to be redone for each
+     * Discord version. Colours, separators and type are the parts that are
+     * reachable from a plugin and that survive updates.
+     *
+     * Inter is under the SIL Open Font License 1.1. No Apple font is used,
+     * shipped or asked for.
+     */
+    "use strict";
+
+    var logger = vendetta.logger;
+    var st = vendetta.plugin.storage;
+
+    function def(k, v) { if (st[k] === undefined || st[k] === null) st[k] = v; }
+    def("colours", true);
+    def("font", true);
+    def("type", true);
+    def("dividers", true);
+
+    var THEME_ID = "ios-look";
+    var FONT_NAME = "Inter iOS Look";
+    var FONT_BASE = "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.2.6/";
+
+    /* ------------------------------------------------------------------ *
+     * iOS colours
+     * ------------------------------------------------------------------ */
+
+    // iOS system colours, dark and light
+    var BLUE_D = "#0A84FF", BLUE_L = "#007AFF";
+    var BLUE_D_PRESSED = "#0062CC", BLUE_L_PRESSED = "#0055B3";
+    var SEP_D = "#38383A", SEP_L = "#C6C6C8";
+    var LABEL_D = "#FFFFFF", LABEL_L = "#000000";
+    var LABEL2_D = "#8E8E93", LABEL2_L = "#6C6C70";
+    var FILL_D = "#1C1C1E", FILL_L = "#F2F2F7";
+    var RAISED_D = "#2C2C2E", RAISED_L = "#FFFFFF";
+    var RED_D = "#FF453A", RED_L = "#FF3B30";
+    var GREEN_D = "#30D158", GREEN_L = "#34C759";
+    var YELLOW_D = "#FFD60A", YELLOW_L = "#FFCC00";
+    var ORANGE_D = "#FF9F0A", ORANGE_L = "#FF9500";
+    var TEAL_D = "#40C8E0", TEAL_L = "#30B0C7";
+    var PURPLE_D = "#BF5AF2", PURPLE_L = "#AF52DE";
+    var PINK_D = "#FF375F", PINK_L = "#FF2D55";
+    var MENTION_D = "#12304F", MENTION_L = "#DCEBFF";
+    var MENTION_HOVER_D = "#173C63", MENTION_HOVER_L = "#CCE0FF";
+    var HOVER_D = "#1C1C1E", HOVER_L = "#EFEFF4";
+    var PRESSED_D = "#2C2C2E", PRESSED_L = "#E5E5EA";
+
+    // Discord's own colour names, each [dark, light]. Names that this Discord
+    // version does not have are ignored by the app, so the list covers the old
+    // and the new names at once.
+    var SEMANTIC = {
+        // ---- background --------------------------------------------------
+        BACKGROUND_PRIMARY: ["#000000", "#FFFFFF"],
+        BACKGROUND_SECONDARY: ["#000000", FILL_L],
+        BACKGROUND_SECONDARY_ALT: [FILL_D, "#FFFFFF"],
+        BACKGROUND_TERTIARY: [RAISED_D, "#E5E5EA"],
+        BACKGROUND_FLOATING: [FILL_D, "#FFFFFF"],
+        BACKGROUND_NESTED_FLOATING: [RAISED_D, FILL_L],
+        BACKGROUND_ACCENT: [BLUE_D, BLUE_L],
+        BACKGROUND_MENTIONED: [MENTION_D, MENTION_L],
+        BACKGROUND_MENTIONED_HOVER: [MENTION_HOVER_D, MENTION_HOVER_L],
+        BACKGROUND_MESSAGE_HOVER: [HOVER_D, HOVER_L],
+        BACKGROUND_MODIFIER_HOVER: [HOVER_D, HOVER_L],
+        BACKGROUND_MODIFIER_ACTIVE: [PRESSED_D, PRESSED_L],
+        BACKGROUND_MODIFIER_SELECTED: ["#3A3A3C", "#D1D1D6"],
+        BACKGROUND_MODIFIER_ACCENT: ["#141416", "#EBEBF0"],
+        BACKGROUND_MOD_SUBTLE: [FILL_D, FILL_L],
+        BACKGROUND_MOD_NORMAL: [RAISED_D, PRESSED_L],
+        BACKGROUND_MOD_STRONG: ["#3A3A3C", "#D1D1D6"],
+        BACKGROUND_MOD_MUTED: ["#141416", "#EBEBF0"],
+        BACKGROUND_BASE_LOW: ["#000000", "#FFFFFF"],
+        BACKGROUND_BASE_LOWER: [FILL_D, FILL_L],
+        BACKGROUND_BASE_LOWEST: [RAISED_D, "#FFFFFF"],
+        BACKGROUND_SURFACE_HIGH: [RAISED_D, "#FFFFFF"],
+        BACKGROUND_SURFACE_HIGHEST: ["#3A3A3C", "#E5E5EA"],
+        BG_SURFACE_RAISED: [FILL_D, "#FFFFFF"],
+        BG_BASE_PRIMARY: ["#000000", "#FFFFFF"],
+        BG_BASE_SECONDARY: [FILL_D, FILL_L],
+        BG_BASE_TERTIARY: [RAISED_D, "#E5E5EA"],
+        BG_BACKDROP: [FILL_D, "#FFFFFF"],
+        BG_MOD_FAINT: ["#141416", "#EBEBF0"],
+        BG_MOD_SUBTLE: [FILL_D, FILL_L],
+        BG_MOD_STRONG: [RAISED_D, PRESSED_L],
+        BG_SURFACE_OVERLAY: [FILL_D, "#FFFFFF"],
+        BG_SURFACE_OVERLAY_TMP: [FILL_D, "#FFFFFF"],
+        BACKGROUND_MOBILE_PRIMARY: ["#000000", "#FFFFFF"],
+        BACKGROUND_MOBILE_SECONDARY: [FILL_D, FILL_L],
+        CHAT_BACKGROUND: ["#000000", "#FFFFFF"],
+        CHANNELTEXTAREA_BACKGROUND: [FILL_D, "#FFFFFF"],
+        INPUT_BACKGROUND: [FILL_D, "#FFFFFF"],
+        INPUT_BACKGROUND_DEFAULT: [FILL_D, "#FFFFFF"],
+        CHAT_INPUT_BACKGROUND: [FILL_D, "#FFFFFF"],
+        MOBILE_CHATINPUT_BACKGROUND_DEFAULT: [FILL_D, "#FFFFFF"],
+        REDESIGN_CHAT_INPUT_BACKGROUND: [FILL_D, "#FFFFFF"],
+        CARD_BACKGROUND_DEFAULT: [FILL_D, "#FFFFFF"],
+        CARD_PRIMARY_BG: [FILL_D, "#FFFFFF"],
+        CARD_PRIMARY_PRESSED_BG: [RAISED_D, PRESSED_L],
+        CARD_SECONDARY_BG: [RAISED_D, FILL_L],
+        CARD_SECONDARY_PRESSED_BG: ["#3A3A3C", PRESSED_L],
+        EMBED_BACKGROUND: [FILL_D, FILL_L],
+        EMBED_BACKGROUND_ALTERNATE: [RAISED_D, "#FFFFFF"],
+        MODAL_BACKGROUND: [FILL_D, "#FFFFFF"],
+        MODAL_FOOTER_BACKGROUND: [FILL_D, FILL_L],
+        PANEL_BG: [FILL_D, "#FFFFFF"],
+        CHAT_BORDER: [SEP_D, SEP_L],
+        BORDER_SUBTLE: [SEP_D, SEP_L],
+        BORDER_MUTED: [SEP_D, SEP_L],
+        BORDER_STRONG: ["#545456", SEP_L],
+        INPUT_BORDER_DEFAULT: [SEP_D, SEP_L],
+        MOBILE_ACTIONSHEET_GRADIENT_BACKGROUND_DEFAULT: [FILL_D, FILL_L],
+        MOBILE_ALERT_BACKGROUND_DEFAULT: [FILL_D, "#FFFFFF"],
+        MOBILE_EXPRESSION_PICKER_BACKGROUND_DEFAULT: [FILL_D, FILL_L],
+        MOBILE_COACHMARK_BACKGROUND_DEFAULT: [RAISED_D, "#FFFFFF"],
+        MOBILE_ANDROID_BUTTON_BACKGROUND_RIPPLE: [RAISED_D, PRESSED_L],
+        ANDROID_RIPPLE: [RAISED_D, PRESSED_L],
+        LEGACY_ANDROID_BLUR_OVERLAY_DEFAULT: [FILL_D, "#FFFFFF"],
+        BLUR_FALLBACK: [FILL_D, "#FFFFFF"],
+        BACKGROUND_SCRIM: ["#000000", "#000000"],
+        BACKGROUND_SCRIM_LIGHTBOX: ["#000000", "#000000"],
+        MOBILE_BACKGROUND_SCRIM_OPAQUE: ["#000000", "#000000"],
+        OVERLAY_BACKDROP_LIGHTBOX: ["#000000", "#000000"],
+        TOAST_BG: [FILL_D, "#FFFFFF"],
+        TYPING_INDICATOR_BG: [RAISED_D, PRESSED_L],
+        GUILD_NOTIFICATIONS_BOTTOM_SHEET_PILL_BACKGROUND: ["#3A3A3C", "#D1D1D6"],
+        CUSTOM_STATUS_BUBBLE_BG: [FILL_D, "#FFFFFF"],
+
+        // ---- text and icons ----------------------------------------------
+        TEXT_DEFAULT: [LABEL_D, LABEL_L],
+        TEXT_NORMAL: [LABEL_D, LABEL_L],
+        TEXT_PRIMARY: [LABEL_D, LABEL_L],
+        TEXT_STRONG: [LABEL_D, LABEL_L],
+        TEXT_SUBTLE: [LABEL2_D, LABEL2_L],
+        TEXT_MUTED: [LABEL2_D, LABEL2_L],
+        TEXT_LINK: [BLUE_D, BLUE_L],
+        TEXT_BRAND: [BLUE_D, BLUE_L],
+        HEADER_PRIMARY: [LABEL_D, LABEL_L],
+        HEADER_SECONDARY: [LABEL2_D, LABEL2_L],
+        MOBILE_TEXT_HEADING_PRIMARY: [LABEL_D, LABEL_L],
+        TEXT_OVERLAY_DARK: ["#000000", "#000000"],
+        TEXT_OVERLAY_LIGHT: ["#FFFFFF", "#FFFFFF"],
+        ICON_DEFAULT: ["#EBEBF5", "#3C3C43"],
+        ICON_STRONG: [LABEL_D, LABEL_L],
+        ICON_MUTED: [LABEL2_D, LABEL2_L],
+        ICON_SUBTLE: [LABEL2_D, LABEL2_L],
+        CHANNEL_ICON: [LABEL2_D, LABEL2_L],
+        CHANNELS_DEFAULT: [LABEL2_D, LABEL2_L],
+        NAVIGATOR_HEADER_TINT: [LABEL_D, LABEL_L],
+
+        // ---- interactive -------------------------------------------------
+        INTERACTIVE_NORMAL: ["#EBEBF5", "#3C3C43"],
+        INTERACTIVE_HOVER: [LABEL_D, LABEL_L],
+        INTERACTIVE_ACTIVE: [BLUE_D, BLUE_L],
+        INTERACTIVE_MUTED: [LABEL2_D, LABEL2_L],
+        INTERACTIVE_TEXT_DEFAULT: [BLUE_D, BLUE_L],
+        INTERACTIVE_TEXT_HOVER: ["#409CFF", BLUE_L],
+        INTERACTIVE_TEXT_ACTIVE: [BLUE_D_PRESSED, BLUE_L_PRESSED],
+        INTERACTIVE_ICON_DEFAULT: ["#EBEBF5", "#3C3C43"],
+        INTERACTIVE_ICON_HOVER: [LABEL_D, LABEL_L],
+        INTERACTIVE_ICON_ACTIVE: [BLUE_D, BLUE_L],
+        INTERACTIVE_BACKGROUND_HOVER: [HOVER_D, HOVER_L],
+        INTERACTIVE_BACKGROUND_ACTIVE: [PRESSED_D, PRESSED_L],
+        INTERACTIVE_BACKGROUND_SELECTED: ["#3A3A3C", "#D1D1D6"],
+
+        // ---- status ------------------------------------------------------
+        STATUS_ONLINE: [GREEN_D, GREEN_L],
+        STATUS_POSITIVE: [GREEN_D, GREEN_L],
+        STATUS_DANGER: [RED_D, RED_L],
+        STATUS_WARNING: [YELLOW_D, YELLOW_L],
+        STATUS_SPEAKING: [GREEN_D, GREEN_L],
+        ICON_STATUS_ONLINE: [GREEN_D, GREEN_L],
+        ICON_STATUS_IDLE: [YELLOW_D, YELLOW_L],
+        ICON_STATUS_DND: [RED_D, RED_L],
+        ICON_STATUS_OFFLINE: [LABEL2_D, LABEL2_L],
+        TEXT_STATUS_ONLINE: [GREEN_D, GREEN_L],
+        TEXT_STATUS_IDLE: [YELLOW_D, YELLOW_L],
+        TEXT_STATUS_DND: [RED_D, RED_L],
+        TEXT_STATUS_OFFLINE: [LABEL2_D, LABEL2_L],
+        STATUS_POSITIVE_BACKGROUND: [GREEN_D, GREEN_L],
+        STATUS_POSITIVE_TEXT: ["#000000", "#FFFFFF"],
+        STATUS_WARNING_BACKGROUND: [YELLOW_D, YELLOW_L],
+        STATUS_WARNING_TEXT: ["#000000", "#FFFFFF"],
+        BACKGROUND_FEEDBACK_POSITIVE: [GREEN_D, GREEN_L],
+        BACKGROUND_FEEDBACK_CRITICAL: [RED_D, RED_L],
+        BACKGROUND_FEEDBACK_WARNING: [YELLOW_D, YELLOW_L],
+        BACKGROUND_FEEDBACK_INFO: [BLUE_D, BLUE_L],
+        TEXT_FEEDBACK_POSITIVE: [GREEN_D, GREEN_L],
+        TEXT_FEEDBACK_CRITICAL: [RED_D, RED_L],
+        TEXT_FEEDBACK_WARNING: [YELLOW_D, YELLOW_L],
+        TEXT_FEEDBACK_INFO: [BLUE_D, BLUE_L],
+        ICON_FEEDBACK_POSITIVE: [GREEN_D, GREEN_L],
+        ICON_FEEDBACK_CRITICAL: [RED_D, RED_L],
+        ICON_FEEDBACK_WARNING: [YELLOW_D, YELLOW_L],
+        ICON_FEEDBACK_INFO: [BLUE_D, BLUE_L],
+
+        // ---- buttons and controls ----------------------------------------
+        REDESIGN_BUTTON_PRIMARY_BACKGROUND: [BLUE_D, BLUE_L],
+        REDESIGN_BUTTON_PRIMARY_PRESSED_BACKGROUND: [BLUE_D_PRESSED, BLUE_L_PRESSED],
+        REDESIGN_BUTTON_PRIMARY_TEXT: ["#FFFFFF", "#FFFFFF"],
+        REDESIGN_BUTTON_SECONDARY_BACKGROUND: [RAISED_D, PRESSED_L],
+        REDESIGN_BUTTON_SECONDARY_BORDER: ["#3A3A3C", "#C7C7CC"],
+        REDESIGN_BUTTON_SECONDARY_TEXT: [BLUE_D, BLUE_L],
+        REDESIGN_BUTTON_TERTIARY_BACKGROUND: [FILL_D, FILL_L],
+        REDESIGN_BUTTON_TERTIARY_TEXT: [BLUE_D, BLUE_L],
+        REDESIGN_BUTTON_DANGER_BACKGROUND: [RED_D, RED_L],
+        REDESIGN_BUTTON_DESTRUCTIVE_BACKGROUND: [RED_D, RED_L],
+        REDESIGN_BUTTON_DESTRUCTIVE_PRESSED_BACKGROUND: ["#C42E25", "#D70015"],
+        REDESIGN_BUTTON_DESTRUCTIVE_TEXT: ["#FFFFFF", "#FFFFFF"],
+        REDESIGN_BUTTON_ACTIVE_BACKGROUND: [BLUE_D, BLUE_L],
+        REDESIGN_BUTTON_ACTIVE_PRESSED_BACKGROUND: [BLUE_D_PRESSED, BLUE_L_PRESSED],
+        REDESIGN_BUTTON_ACTIVE_TEXT: ["#FFFFFF", "#FFFFFF"],
+        REDESIGN_BUTTON_SELECTED_BACKGROUND: ["#3A3A3C", "#D1D1D6"],
+        REDESIGN_BUTTON_SELECTED_PRESSED_BACKGROUND: ["#48484A", "#C7C7CC"],
+        REDESIGN_BUTTON_SELECTED_TEXT: [LABEL_D, LABEL_L],
+        CONTROL_PRIMARY_BACKGROUND_DEFAULT: [BLUE_D, BLUE_L],
+        CONTROL_PRIMARY_TEXT_DEFAULT: ["#FFFFFF", "#FFFFFF"],
+        CONTROL_SECONDARY_BACKGROUND_DEFAULT: [RAISED_D, PRESSED_L],
+        CONTROL_SECONDARY_BACKGROUND_HOVER: ["#3A3A3C", "#D1D1D6"],
+        CONTROL_SECONDARY_BACKGROUND_ACTIVE: ["#48484A", "#C7C7CC"],
+        CONTROL_SECONDARY_BORDER_DEFAULT: ["#3A3A3C", "#C7C7CC"],
+        CONTROL_SECONDARY_TEXT_DEFAULT: [BLUE_D, BLUE_L],
+        CONTROL_CONNECT_BACKGROUND_DEFAULT: [GREEN_D, GREEN_L],
+        CONTROL_CONNECT_BORDER_DEFAULT: [GREEN_D, GREEN_L],
+        CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT: [RED_D, RED_L],
+        CONTROL_CRITICAL_PRIMARY_TEXT_DEFAULT: ["#FFFFFF", "#FFFFFF"],
+        CONTROL_BRAND_FOREGROUND: [BLUE_D, BLUE_L],
+        CONTROL_BRAND_FOREGROUND_NEW: [BLUE_D, BLUE_L],
+
+        // ---- mentions, reactions, messages -------------------------------
+        MENTION_BACKGROUND: [MENTION_D, MENTION_L],
+        MENTION_FOREGROUND: [BLUE_D, BLUE_L],
+        MESSAGE_MENTIONED_BACKGROUND_DEFAULT: [MENTION_D, MENTION_L],
+        MESSAGE_MENTIONED_BACKGROUND_HOVER: [MENTION_HOVER_D, MENTION_HOVER_L],
+        MESSAGE_HIGHLIGHT_BACKGROUND_DEFAULT: [HOVER_D, HOVER_L],
+        MESSAGE_HIGHLIGHT_BACKGROUND_HOVER: [PRESSED_D, PRESSED_L],
+        MESSAGE_REACTED_BACKGROUND_DEFAULT: [HOVER_D, HOVER_L],
+        MESSAGE_REACTED_TEXT_DEFAULT: [BLUE_D, BLUE_L],
+        MESSAGE_BACKGROUND_HOVER: [HOVER_D, HOVER_L],
+        MESSAGE_AUTOMOD_BACKGROUND_DEFAULT: ["#3A2A00", "#FFF6DB"],
+        MESSAGE_AUTOMOD_BACKGROUND_HOVER: ["#4A3600", "#FFEFC0"],
+        APP_MESSAGE_EMBED_SECONDARY_TEXT: [LABEL2_D, LABEL2_L],
+
+        // ---- threads, spoilers, voice ------------------------------------
+        THREAD_CHANNEL_SPINE: ["#3A3A3C", "#D1D1D6"],
+        SPINE_DEFAULT: ["#3A3A3C", "#D1D1D6"],
+        SPOILER_HIDDEN_BACKGROUND: ["#3A3A3C", "#C7C7CC"],
+        SPOILER_REVEALED_BACKGROUND: [FILL_D, PRESSED_L],
+        VOICE_VIDEO_VIDEO_TILE_BACKGROUND: [FILL_D, "#000000"],
+        VOICE_VIDEO_VIDEO_TILE_BLUR_FALLBACK: [FILL_D, "#000000"],
+        BADGE_BACKGROUND_DEFAULT: [RED_D, RED_L],
+        PREMIUM_NITRO_PINK_TEXT: [PINK_D, PINK_L],
+        POLLS_VICTOR_FILL: [BLUE_D, BLUE_L],
+        POLLS_VOTED_FILL: [BLUE_D, BLUE_L],
+        POLLS_NORMAL_IMAGE_BACKGROUND: [RAISED_D, PRESSED_L]
+    };
+
+    // Discord's raw palette. The greys are Apple's, the accents are iOS system
+    // colours; BRAND and BLUE carry the accent everywhere blurple used to be.
+    var RAW = {
+        WHITE: "#FFFFFF",
+        WHITE_500: "#FFFFFF",
+        BLACK: "#000000",
+        BLACK_500: "#000000",
+
+        PRIMARY_100: "#FFFFFF", PRIMARY_130: "#F2F2F7", PRIMARY_160: "#EBEBF5",
+        PRIMARY_200: "#E5E5EA", PRIMARY_230: "#D1D1D6", PRIMARY_260: "#C7C7CC",
+        PRIMARY_300: "#AEAEB2", PRIMARY_330: "#8E8E93", PRIMARY_360: "#7C7C80",
+        PRIMARY_400: "#636366", PRIMARY_420: "#545457", PRIMARY_430: "#48484A",
+        PRIMARY_460: "#3A3A3C", PRIMARY_500: "#2C2C2E", PRIMARY_530: "#242426",
+        PRIMARY_560: "#1C1C1E", PRIMARY_600: "#141416", PRIMARY_630: "#0E0E10",
+        PRIMARY_645: "#0C0C0E", PRIMARY_660: "#0A0A0C", PRIMARY_700: "#000000",
+        PRIMARY_730: "#000000", PRIMARY_760: "#000000", PRIMARY_800: "#000000",
+        PRIMARY_830: "#000000", PRIMARY_860: "#000000", PRIMARY_900: "#000000",
+
+        BRAND_100: "#E3F0FF", BRAND_130: "#C7E1FF", BRAND_160: "#A9D2FF",
+        BRAND_200: "#8CC3FF", BRAND_230: "#6EB4FF", BRAND_260: "#64D2FF",
+        BRAND_300: "#5AC8FA", BRAND_330: "#409CFF", BRAND_345: "#2E90FF",
+        BRAND_360: BLUE_D, BRAND_400: BLUE_D, BRAND_430: BLUE_D,
+        BRAND_460: BLUE_D, BRAND_500: BLUE_D, BRAND_530: BLUE_L,
+        BRAND_560: BLUE_L, BRAND_600: BLUE_D_PRESSED, BRAND_630: BLUE_L_PRESSED,
+        BRAND_645: "#004A99", BRAND_660: "#004999", BRAND_700: "#003D80",
+        BRAND_730: "#00326B", BRAND_760: "#002D5C", BRAND_800: "#002D5C",
+        BRAND_830: "#00254D", BRAND_860: "#001F40", BRAND_900: "#00142B",
+
+        BLUE_100: "#E3F0FF", BLUE_130: "#C7E1FF", BLUE_160: "#A9D2FF",
+        BLUE_200: "#8CC3FF", BLUE_230: "#6EB4FF", BLUE_260: "#64D2FF",
+        BLUE_300: "#5AC8FA", BLUE_330: "#409CFF", BLUE_345: "#2E90FF",
+        BLUE_360: BLUE_D, BLUE_400: BLUE_D, BLUE_430: BLUE_D,
+        BLUE_460: BLUE_D, BLUE_500: BLUE_D, BLUE_530: BLUE_L,
+        BLUE_560: BLUE_L, BLUE_600: BLUE_D_PRESSED, BLUE_630: BLUE_L_PRESSED,
+        BLUE_645: "#004A99", BLUE_660: "#004999", BLUE_700: "#003D80",
+        BLUE_730: "#00326B", BLUE_760: "#002D5C", BLUE_800: "#002D5C",
+        BLUE_830: "#00254D", BLUE_860: "#001F40", BLUE_900: "#00142B",
+
+        RED_100: "#FFE5E3", RED_130: "#FFC9C4", RED_160: "#FFADA6",
+        RED_200: "#FF9188", RED_230: "#FF756A", RED_260: "#FF5A4C",
+        RED_300: "#FF453A", RED_330: RED_D, RED_345: RED_D,
+        RED_360: RED_D, RED_400: RED_D, RED_430: RED_D, RED_460: RED_D,
+        RED_500: RED_L, RED_530: "#E0352B", RED_560: "#C42E25",
+        RED_600: "#B02A22", RED_630: "#9A251E", RED_660: "#86201A",
+        RED_700: "#721B16", RED_730: "#5F1712", RED_760: "#4D130F",
+        RED_800: "#3C0F0C", RED_830: "#2C0B09", RED_860: "#1E0806",
+        RED_900: "#120504",
+
+        GREEN_100: "#E3FBEA", GREEN_130: "#C4F6D3", GREEN_160: "#A4F0BB",
+        GREEN_200: "#85EAA3", GREEN_230: "#66E48B", GREEN_260: "#4ADE73",
+        GREEN_300: "#3ED96B", GREEN_330: GREEN_D, GREEN_345: GREEN_D,
+        GREEN_360: GREEN_D, GREEN_400: GREEN_L, GREEN_430: GREEN_D,
+        GREEN_460: "#2ABE4B", GREEN_500: "#28A745", GREEN_530: "#23953D",
+        GREEN_560: "#1F8A38", GREEN_600: "#1B7A31", GREEN_630: "#176B2B",
+        GREEN_660: "#135C24", GREEN_700: "#104D1E", GREEN_730: "#0D3F19",
+        GREEN_760: "#0A3314", GREEN_800: "#082710", GREEN_830: "#061C0C",
+        GREEN_860: "#041308", GREEN_900: "#020A05",
+
+        YELLOW_100: "#FFF9DB", YELLOW_130: "#FFF3B8", YELLOW_160: "#FFED94",
+        YELLOW_200: "#FFE770", YELLOW_230: "#FFE14C", YELLOW_260: "#FFDB2E",
+        YELLOW_300: YELLOW_D, YELLOW_330: YELLOW_D, YELLOW_345: YELLOW_D,
+        YELLOW_360: YELLOW_D, YELLOW_400: YELLOW_L, YELLOW_430: YELLOW_D,
+        YELLOW_460: "#E6C200", YELLOW_500: "#E6B800", YELLOW_530: "#CCA300",
+        YELLOW_560: "#B38F00", YELLOW_600: "#997B00", YELLOW_630: "#806700",
+        YELLOW_660: "#665300", YELLOW_700: "#4D3E00", YELLOW_730: "#3A2F00",
+        YELLOW_760: "#292100", YELLOW_800: "#1A1500", YELLOW_830: "#0F0C00",
+        YELLOW_860: "#080600", YELLOW_900: "#030200",
+
+        ORANGE_100: "#FFF0DB", ORANGE_130: "#FFE1B8", ORANGE_160: "#FFD294",
+        ORANGE_200: "#FFC370", ORANGE_230: "#FFB44C", ORANGE_260: "#FFA72E",
+        ORANGE_300: ORANGE_D, ORANGE_330: ORANGE_D, ORANGE_345: ORANGE_D,
+        ORANGE_360: ORANGE_D, ORANGE_400: ORANGE_L, ORANGE_430: ORANGE_D,
+        ORANGE_460: "#E68600", ORANGE_500: "#E68600", ORANGE_530: "#CC7700",
+        ORANGE_560: "#B36800", ORANGE_600: "#995900", ORANGE_630: "#804A00",
+        ORANGE_660: "#663B00", ORANGE_700: "#4D2C00", ORANGE_730: "#3A2100",
+        ORANGE_760: "#291800", ORANGE_800: "#1A0F00", ORANGE_830: "#0F0900",
+        ORANGE_860: "#080500", ORANGE_900: "#030200",
+
+        TEAL_100: "#E0F8FC", TEAL_130: "#C1F0F9", TEAL_160: "#A2E9F6",
+        TEAL_200: "#83E1F3", TEAL_230: "#64D9F0", TEAL_260: "#45D1ED",
+        TEAL_300: "#40C8E0", TEAL_330: TEAL_D, TEAL_345: TEAL_D,
+        TEAL_360: TEAL_D, TEAL_400: TEAL_L, TEAL_430: TEAL_D,
+        TEAL_460: "#30A0B5", TEAL_500: "#30B0C7", TEAL_530: "#2A9AAF",
+        TEAL_560: "#248596", TEAL_600: "#1E6F7E", TEAL_630: "#195A66",
+        TEAL_660: "#14454E", TEAL_700: "#0F3037", TEAL_730: "#0B2328",
+        TEAL_760: "#081A1E", TEAL_800: "#051114", TEAL_830: "#030A0C",
+        TEAL_860: "#020606", TEAL_900: "#010303",
+
+        PURPLE_100: "#F6E8FF", PURPLE_130: "#EDD1FF", PURPLE_160: "#E4BAFF",
+        PURPLE_200: "#DBA3FF", PURPLE_230: "#D28CFF", PURPLE_260: "#C975FF",
+        PURPLE_300: "#C25EFF", PURPLE_330: PURPLE_D, PURPLE_345: PURPLE_D,
+        PURPLE_360: PURPLE_D, PURPLE_400: PURPLE_L, PURPLE_430: PURPLE_D,
+        PURPLE_460: "#AE45E0", PURPLE_500: PURPLE_L, PURPLE_530: "#9C44C7",
+        PURPLE_560: "#893AAE", PURPLE_600: "#763195", PURPLE_630: "#63287C",
+        PURPLE_660: "#501F63", PURPLE_700: "#3D174A", PURPLE_730: "#2E1138",
